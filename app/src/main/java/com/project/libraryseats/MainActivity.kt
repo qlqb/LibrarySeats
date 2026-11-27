@@ -29,7 +29,7 @@ class MainActivity : AppCompatActivity() {
 
         // 이미 로그인된 상태면 인증 여부에 따라 바로 이동
         auth.currentUser?.let { user ->
-            goTo(if (user.isEmailVerified) HomeActivity::class.java else VerifyEmailActivity::class.java)
+            goTo(if (user.isEmailVerified) SeatActivity::class.java else VerifyEmailActivity::class.java)
             return
         }
 
@@ -83,7 +83,7 @@ class MainActivity : AppCompatActivity() {
                 val user = result.user ?: return@addOnSuccessListener
                 if (user.isEmailVerified) {
                     Toast.makeText(this, getString(R.string.welcome, user.displayName ?: emailId), Toast.LENGTH_SHORT).show()
-                    goTo(HomeActivity::class.java)
+                    goTo(SeatActivity::class.java)
                 } else {
                     // 가입은 했지만 메일 인증을 안 한 경우
                     goTo(VerifyEmailActivity::class.java)

@@ -68,7 +68,7 @@ class VerifyEmailActivity : AppCompatActivity() {
                     if (showNotYet) Toast.makeText(this, authErrorMessage(task.exception), Toast.LENGTH_LONG).show()
                 auth.currentUser?.isEmailVerified == true -> {
                     Toast.makeText(this, R.string.verify_done, Toast.LENGTH_SHORT).show()
-                    goTo(HomeActivity::class.java)
+                    goTo(SeatActivity::class.java)
                 }
                 showNotYet -> Toast.makeText(this, R.string.verify_not_yet, Toast.LENGTH_SHORT).show()
             }
