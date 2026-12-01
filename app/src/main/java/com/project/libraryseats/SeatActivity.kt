@@ -154,11 +154,22 @@ class SeatActivity : AppCompatActivity() {
                 .setMessage("이용을 종료하시겠습니까?")
                 .setNegativeButton("닫기", null)
                 .setPositiveButton("이용 종료") { _, _ ->
-                    repository.checkout(firebaseUid)
+                    binding.EndOfUse.isEnabled = false
+                    repository.checkout(firebaseUid, current.seatId)
                         .addOnSuccessListener {
+                            binding.EndOfUse.isEnabled = true
+                            if (selectedSeat == current.seatId) cancelScan()
+                            reminderDialog?.dismiss()
+                            reminderDialog = null
+                            // 서버 응답을 기다리지 않고 화면에서 바로 좌석을 비운다
+                            active = active.filterNot { it.seatId == current.seatId }
+                            alarms.sync(active)
+                            render()
                             message("퇴실 완료", "좌석이 이용 가능 상태로 변경되었습니다.")
                         }
                         .addOnFailureListener { error ->
+                            binding.EndOfUse.isEnabled = true
+                            Log.e("SEAT_DEBUG", "이용 종료 실패", error)
                             message("퇴실 확인", error.message ?: "다시 시도해 주세요.")
                         }
                 }
@@ -228,8 +239,8 @@ class SeatActivity : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.menu_logout -> {
-                startActivity(Intent(this, MainActivity::class.java))
-                return true
+                logout()
+                true
             }
             else -> super.onOptionsItemSelected(item)
         }
@@ -537,9 +548,26 @@ class SeatActivity : AppCompatActivity() {
         }
     }//DragListener
 
+    // 로그아웃: Firebase 로그인 정보와 기기에 저장된 사용자 정보를 지운 뒤 로그인 화면으로 이동
+    private fun logout() {
+        handler.removeCallbacks(ticker)
+        seatsListener?.remove()
+        seatsListener = null
+        if (::nfc.isInitialized) cancelScan()
+        reminderDialog?.dismiss()
+        reminderDialog = null
+
+        auth.signOut()
+        LocalSeatStore(this).logout()
+        goLogin()
+    }
+
     //로그인 화면으로 이동하는 함수
     private fun goLogin() {
-        startActivity(Intent(this, MainActivity::class.java))
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
         finish()
     }
 

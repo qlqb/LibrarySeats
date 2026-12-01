@@ -90,18 +90,28 @@ class FirestoreSeatRepository(
         }
     }
 
-    fun checkout(firebaseUid: String): Task<Void> {
+    /**
+     * 이용 종료. activeUsers 문서가 없거나 어긋나 있어도 화면에 보이는 좌석([fallbackSeatId])으로
+     * 퇴실할 수 있게 한다.
+     */
+    fun checkout(firebaseUid: String, fallbackSeatId: String? = null): Task<Void> {
         val userRef = users.document(firebaseUid)
         return db.runTransaction { tx ->
+            // 트랜잭션 읽기를 모두 끝낸 뒤에 쓰기를 한다.
             val userSnapshot = tx.get(userRef)
-            val seatId = userSnapshot.getString("seatId")
-                ?: throw IllegalStateException("현재 이용 중인 좌석이 없습니다.")
-            val seatRef = seats.document(seatId)
-            val seatSnapshot = tx.get(seatRef)
-            if (seatSnapshot.exists() && seatSnapshot.getString("firebaseUid") == firebaseUid) {
-                tx.delete(seatRef)
+            val seatIds = listOfNotNull(
+                userSnapshot.getString("seatId")?.takeIf { it.isNotBlank() },
+                fallbackSeatId?.takeIf { it.isNotBlank() }
+            ).distinct()
+            if (seatIds.isEmpty()) throw IllegalStateException("현재 이용 중인 좌석이 없습니다.")
+
+            val owned = seatIds.map { seats.document(it) }.filter { ref ->
+                val snapshot = tx.get(ref)
+                snapshot.exists() && snapshot.getString("firebaseUid") == firebaseUid
             }
-            tx.delete(userRef)
+
+            owned.forEach { tx.delete(it) }
+            if (userSnapshot.exists()) tx.delete(userRef)
             null
         }
     }
